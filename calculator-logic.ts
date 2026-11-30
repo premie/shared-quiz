@@ -50,6 +50,15 @@ const STATE_LAW: Record<string, StateMoldLaw> = {
   },
 };
 
+// Injury threshold (Jon + Elliot 2026-11-30). The firm is taking new mold
+// cases only where someone had surgery or someone died: roughly 100 open mold
+// cases need settling before the docket can take more. Every other treatment
+// level gets this discount on the tier range. It sits outside the ±70% clamp
+// on purpose, so the other factors cannot cancel it, and it never touches the
+// economic damages the visitor typed in.
+export const QUALIFYING_TREATMENT: CalculatorInputs["medical_treatment"][] = ["surgery", "death"];
+export const NON_SURGICAL_DISCOUNT_PERCENT = -50;
+
 // Cap the total multiplier adjustment at ±70% so estimates stay within
 // defensible bounds no matter what combination triggers.
 const MULTIPLIER_FLOOR = -0.7;
@@ -224,8 +233,11 @@ export function computeResult(i: CalculatorInputs): CalculatorResult {
   const multipliers = computeMultipliers(i);
   const totalPercent = clampTotalPercent(multipliers);
 
-  const multipliedLow = base.low * (1 + totalPercent);
-  const multipliedHigh = base.high * (1 + totalPercent);
+  const nonSurgical = !QUALIFYING_TREATMENT.includes(i.medical_treatment);
+  const discount = nonSurgical ? 1 + NON_SURGICAL_DISCOUNT_PERCENT / 100 : 1;
+
+  const multipliedLow = base.low * (1 + totalPercent) * discount;
+  const multipliedHigh = base.high * (1 + totalPercent) * discount;
 
   const additive =
     (i.past_medical_usd || 0) +
@@ -244,13 +256,26 @@ export function computeResult(i: CalculatorInputs): CalculatorResult {
     },
   ];
   if (totalPercent !== 0) {
-    const adjLow = multipliedLow - base.low;
-    const adjHigh = multipliedHigh - base.high;
+    const adjLow = base.low * totalPercent;
+    const adjHigh = base.high * totalPercent;
     breakdown.push({
       label: `Multiplier adjustment (${totalPercent > 0 ? "+" : ""}${Math.round(totalPercent * 100)}%)`,
       low: Math.round(adjLow),
       high: Math.round(adjHigh),
       note: `${multipliers.length} factor${multipliers.length === 1 ? "" : "s"} applied`,
+    });
+  }
+  if (nonSurgical) {
+    breakdown.push({
+      label: `No surgery or wrongful death (${NON_SURGICAL_DISCOUNT_PERCENT}%)`,
+      low: Math.round(multipliedLow - base.low * (1 + totalPercent)),
+      high: Math.round(multipliedHigh - base.high * (1 + totalPercent)),
+      note: "Cases without surgery or a death are valued lower in this model",
+    });
+    multipliers.push({
+      label: "No surgery or wrongful death",
+      percent: NON_SURGICAL_DISCOUNT_PERCENT,
+      reason: "Cases without surgery or a death are valued lower in this model",
     });
   }
   if (i.past_medical_usd > 0) {
@@ -275,7 +300,7 @@ export function computeResult(i: CalculatorInputs): CalculatorResult {
     });
   }
 
-  const summary = buildSummary(i, totalPercent, multipliers.length);
+  const summary = buildSummary(i, totalPercent, multipliers.length - (nonSurgical ? 1 : 0), nonSurgical);
 
   return {
     type: "estimate",
@@ -293,11 +318,17 @@ function buildSummary(
   i: CalculatorInputs,
   totalPercent: number,
   multiplierCount: number,
+  nonSurgical = false,
 ): string {
   const parts: string[] = [];
   parts.push(
     `Based on ${i.severity} severity and the factors you described, the estimated settlement range reflects tier-based pain & suffering damages plus ${multiplierCount} applied multiplier${multiplierCount === 1 ? "" : "s"} (${totalPercent > 0 ? "+" : ""}${Math.round(totalPercent * 100)}% net).`,
   );
+  if (nonSurgical) {
+    parts.push(
+      `Because no one needed surgery and no one died, the range is reduced by ${Math.abs(NON_SURGICAL_DISCOUNT_PERCENT)}%.`,
+    );
+  }
   if (i.past_medical_usd || i.lost_wages_usd || i.property_damage_usd) {
     parts.push(
       "Your documented economic damages (medical, wages, property) are added on top of that range at face value.",

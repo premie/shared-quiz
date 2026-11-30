@@ -1,6 +1,12 @@
 import type { Answers, Question, Tier } from "./types";
 import { US_STATE_NAMES, STATE_ABBREV, isCoveredState } from "./us-states";
 
+/** Severity answers that clear the injury threshold (Elliot 2026-11-30). */
+export const SEVERITY_QUALIFYING_OPTIONS = [
+  "Surgery",
+  "Someone in the household passed away",
+];
+
 export const QUESTIONS: Question[] = [
   {
     id: "property_type",
@@ -78,6 +84,33 @@ export const QUESTIONS: Question[] = [
     ],
     flag: (v) =>
       v === "No — I haven't seen a doctor" ? "NO_MEDICAL_TREATMENT" : null,
+    skip: (a) => a.injury === "No health symptoms, property damage only",
+  },
+  // Injury threshold (Elliot + Jon 2026-11-30): the firm takes a new mold case
+  // only when someone in the household had surgery or someone died, while
+  // about 100 open mold cases are settled. The question reads as ordinary
+  // medical history. A lower answer sends the visitor to the "unlikely"
+  // result screen, which says we likely cannot take it without saying why
+  // (getTier). os-conduit raises the decline card.
+  {
+    id: "injury_severity",
+    type: "multi",
+    text: "What medical care has anyone in your household needed because of the mold?",
+    sub: "Select all that apply, for anyone who lived in the home.",
+    options: [
+      "Doctor or specialist visits",
+      "Emergency room or urgent care visits",
+      "An overnight hospital stay",
+      "Surgery",
+      "Someone in the household passed away",
+      "None of these",
+    ],
+    flag: (v) =>
+      Array.isArray(v) &&
+      v.length > 0 &&
+      !v.some((o) => SEVERITY_QUALIFYING_OPTIONS.includes(o as string))
+        ? "BELOW_INJURY_THRESHOLD"
+        : null,
     skip: (a) => a.injury === "No health symptoms, property damage only",
   },
   {
@@ -231,6 +264,9 @@ const FLAG_WEIGHTS: Record<string, number> = {
   SOL_BORDERLINE: 2,
   FULLY_REMEDIATED: 2,
   NO_MEDICAL_TREATMENT: 1,
+  // Weighs nothing: getTier sends it straight to "unlikely" instead, so the
+  // score stays a measure of the rest of the case.
+  BELOW_INJURY_THRESHOLD: 0,
   NO_NOTICE: 1,
   VERBAL_NOTICE_ONLY: 1,
   UNIT_ACCESS_AT_RISK: 0,
@@ -267,7 +303,11 @@ export function getTier(flags: string[], score: number): Tier {
   if (
     flags.includes("HOMEOWNER_NO_LANDLORD") ||
     flags.includes("WORKPLACE_EXPOSURE") ||
-    flags.includes("HOA_DISPUTE")
+    flags.includes("HOA_DISPUTE") ||
+    // Injury threshold (Jon 2026-11-30): "adjust the qualifier to give the
+    // indication". The generic unlikely copy says we likely cannot help,
+    // without naming the injuries as the reason.
+    flags.includes("BELOW_INJURY_THRESHOLD")
   )
     return "unlikely";
   if (score >= 7) return "strong";
