@@ -138,6 +138,8 @@ const STEPS: StepDef[] = [
           { value: "specialist", label: "Specialist (pulmonologist, allergist, etc.)" },
           { value: "hospitalized", label: "Hospitalized / ER visits" },
           { value: "ongoing", label: "Ongoing long-term care" },
+          { value: "surgery", label: "Surgery" },
+          { value: "death", label: "A household member passed away" },
         ],
       },
       {

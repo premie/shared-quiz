@@ -30,7 +30,9 @@ export interface CalculatorInputs {
     | "pcp"
     | "specialist"
     | "hospitalized"
-    | "ongoing";
+    | "ongoing"
+    | "surgery"
+    | "death";
   vulnerable: "none" | "child" | "elderly" | "immunocompromised" | "multiple";
   inspection: "phase1" | "basic" | "none";
   documentation: "comprehensive" | "some" | "none";

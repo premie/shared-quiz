@@ -86,11 +86,12 @@ export const QUESTIONS: Question[] = [
       v === "No — I haven't seen a doctor" ? "NO_MEDICAL_TREATMENT" : null,
     skip: (a) => a.injury === "No health symptoms, property damage only",
   },
-  // Injury threshold (Elliot 2026-11-30): the firm takes a mold case only when
-  // someone in the household had surgery or someone died. The question must
-  // read as ordinary medical history, so the flag weighs 0: it never moves the
-  // score, the tier or the result screen. os-conduit reads the answer and
-  // raises a decline card whose email gives no reason.
+  // Injury threshold (Elliot + Jon 2026-11-30): the firm takes a new mold case
+  // only when someone in the household had surgery or someone died, while
+  // about 100 open mold cases are settled. The question reads as ordinary
+  // medical history. A lower answer sends the visitor to the "unlikely"
+  // result screen, which says we likely cannot take it without saying why
+  // (getTier). os-conduit raises the decline card.
   {
     id: "injury_severity",
     type: "multi",
@@ -263,8 +264,8 @@ const FLAG_WEIGHTS: Record<string, number> = {
   SOL_BORDERLINE: 2,
   FULLY_REMEDIATED: 2,
   NO_MEDICAL_TREATMENT: 1,
-  // Weighs nothing on purpose: the client must not learn from the result
-  // screen that this is why the firm declines (Elliot 2026-11-30).
+  // Weighs nothing: getTier sends it straight to "unlikely" instead, so the
+  // score stays a measure of the rest of the case.
   BELOW_INJURY_THRESHOLD: 0,
   NO_NOTICE: 1,
   VERBAL_NOTICE_ONLY: 1,
@@ -302,7 +303,11 @@ export function getTier(flags: string[], score: number): Tier {
   if (
     flags.includes("HOMEOWNER_NO_LANDLORD") ||
     flags.includes("WORKPLACE_EXPOSURE") ||
-    flags.includes("HOA_DISPUTE")
+    flags.includes("HOA_DISPUTE") ||
+    // Injury threshold (Jon 2026-11-30): "adjust the qualifier to give the
+    // indication". The generic unlikely copy says we likely cannot help,
+    // without naming the injuries as the reason.
+    flags.includes("BELOW_INJURY_THRESHOLD")
   )
     return "unlikely";
   if (score >= 7) return "strong";
