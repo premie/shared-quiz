@@ -1,6 +1,12 @@
 import type { Answers, Question, Tier } from "./types";
 import { US_STATE_NAMES, STATE_ABBREV, isCoveredState } from "./us-states";
 
+/** Severity answers that clear the injury threshold (Elliot 2026-11-30). */
+export const SEVERITY_QUALIFYING_OPTIONS = [
+  "Surgery",
+  "Someone in the household passed away",
+];
+
 export const QUESTIONS: Question[] = [
   {
     id: "property_type",
@@ -78,6 +84,32 @@ export const QUESTIONS: Question[] = [
     ],
     flag: (v) =>
       v === "No — I haven't seen a doctor" ? "NO_MEDICAL_TREATMENT" : null,
+    skip: (a) => a.injury === "No health symptoms, property damage only",
+  },
+  // Injury threshold (Elliot 2026-11-30): the firm takes a mold case only when
+  // someone in the household had surgery or someone died. The question must
+  // read as ordinary medical history, so the flag weighs 0: it never moves the
+  // score, the tier or the result screen. os-conduit reads the answer and
+  // raises a decline card whose email gives no reason.
+  {
+    id: "injury_severity",
+    type: "multi",
+    text: "What medical care has anyone in your household needed because of the mold?",
+    sub: "Select all that apply, for anyone who lived in the home.",
+    options: [
+      "Doctor or specialist visits",
+      "Emergency room or urgent care visits",
+      "An overnight hospital stay",
+      "Surgery",
+      "Someone in the household passed away",
+      "None of these",
+    ],
+    flag: (v) =>
+      Array.isArray(v) &&
+      v.length > 0 &&
+      !v.some((o) => SEVERITY_QUALIFYING_OPTIONS.includes(o as string))
+        ? "BELOW_INJURY_THRESHOLD"
+        : null,
     skip: (a) => a.injury === "No health symptoms, property damage only",
   },
   {
@@ -231,6 +263,9 @@ const FLAG_WEIGHTS: Record<string, number> = {
   SOL_BORDERLINE: 2,
   FULLY_REMEDIATED: 2,
   NO_MEDICAL_TREATMENT: 1,
+  // Weighs nothing on purpose: the client must not learn from the result
+  // screen that this is why the firm declines (Elliot 2026-11-30).
+  BELOW_INJURY_THRESHOLD: 0,
   NO_NOTICE: 1,
   VERBAL_NOTICE_ONLY: 1,
   UNIT_ACCESS_AT_RISK: 0,

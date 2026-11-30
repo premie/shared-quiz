@@ -2,6 +2,8 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   QUESTIONS,
+  SEVERITY_QUALIFYING_OPTIONS,
+  computeScore,
   TIER_CONFIG,
   OUT_OF_COVERAGE_RESULT,
   WORKPLACE_EXPOSURE_RESULT,
@@ -115,5 +117,52 @@ describe("workplace mold calculator path", () => {
   it("still estimates a covered rental", () => {
     const result = computeResult(baseCalculatorInputs());
     assert.equal(result.type, "estimate");
+  });
+});
+
+describe("injury severity question (Elliot 2026-11-30)", () => {
+  const q = QUESTIONS.find((x) => x.id === "injury_severity")!;
+
+  it("asks it right after the doctor question", () => {
+    const ids = QUESTIONS.map((x) => x.id);
+    assert.equal(ids.indexOf("injury_severity"), ids.indexOf("doctor") + 1);
+  });
+
+  it("skips it when nobody has health symptoms", () => {
+    assert.equal(q.skip!({ injury: "No health symptoms, property damage only" }), true);
+    assert.equal(q.skip!({ injury: "Yes — I personally have symptoms" }), false);
+  });
+
+  it("only surgery or a death clears the threshold", () => {
+    assert.deepEqual(
+      [...SEVERITY_QUALIFYING_OPTIONS].sort(),
+      ["Someone in the household passed away", "Surgery"],
+    );
+    for (const o of SEVERITY_QUALIFYING_OPTIONS) assert.ok(q.options!.includes(o));
+    assert.equal(computeFlags({ ...rentalAnswers, injury_severity: ["Surgery"] }).includes("BELOW_INJURY_THRESHOLD"), false);
+    assert.equal(
+      computeFlags({ ...rentalAnswers, injury_severity: ["Doctor or specialist visits", "Someone in the household passed away"] })
+        .includes("BELOW_INJURY_THRESHOLD"),
+      false,
+    );
+    assert.ok(
+      computeFlags({ ...rentalAnswers, injury_severity: ["An overnight hospital stay"] }).includes("BELOW_INJURY_THRESHOLD"),
+    );
+  });
+
+  it("never changes the score, tier or result screen (the client must not be able to tell)", () => {
+    const base = computeFlags(rentalAnswers);
+    const below = computeFlags({ ...rentalAnswers, injury_severity: ["Doctor or specialist visits"] });
+    assert.equal(computeScore(below), computeScore(base));
+    assert.equal(getTier(below, computeScore(below)), getTier(base, computeScore(base)));
+    assert.equal(
+      resolveResultConfig(below, getTier(below, computeScore(below))),
+      resolveResultConfig(base, getTier(base, computeScore(base))),
+    );
+  });
+
+  it("reads as medical history, not a screen", () => {
+    const copy = [q.text, q.sub, ...(q.options || [])].join(" ");
+    assert.doesNotMatch(copy, /qualif|threshold|eligib|serious enough|significant|strong case|decline/i);
   });
 });

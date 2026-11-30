@@ -52,6 +52,9 @@ export async function submitLead({
     `Timeline: ${answers.noticed_when || "—"}`,
     `Health injury: ${answers.injury || "—"}`,
     answers.doctor ? `Seen doctor: ${answers.doctor}` : null,
+    Array.isArray(answers.injury_severity) && answers.injury_severity.length
+      ? `Medical care needed: ${answers.injury_severity.join(", ")}`
+      : null,
     `Notified party: ${answers.notified || "—"}`,
     answers.notice_method ? `Notice method: ${answers.notice_method}` : null,
     answers.notice_date ? `Notice date (approx): ${answers.notice_date}` : null,
@@ -121,6 +124,9 @@ export async function submitLead({
     out_of_coverage: !isCoveredState(answers.state as string),
     description: descLines,
     unit_access: answers.unit_access || null,
+    // Top level as well as in quiz_answers: os-conduit's injury-threshold
+    // detector reads either.
+    injury_severity: Array.isArray(answers.injury_severity) ? answers.injury_severity : null,
     unit_access_loss_date: answers.unit_access_loss_date || null,
     campaign: config.campaign,
     ...sharedMeta,
