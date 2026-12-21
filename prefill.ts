@@ -1,6 +1,6 @@
 // Pre-filled mold qualifier (opt-in via CaseQualifierConfig.prefillUrl).
 //
-// A referral partner (Mold Case Consulting) already asked the client most of
+// A referral partner already asked the client most of
 // these questions. When the qualifier is opened with ?token=<lead token>, the
 // site fetches the answers the firm mapped from that intake and pre-selects
 // them. The client still walks every question and submits the qualifier
@@ -14,7 +14,7 @@
 import type { Answers, Question } from "./types";
 
 export const PREFILL_NOTICE =
-  "We filled in what you told Mold Case Consulting. Please check each answer and correct anything that is wrong.";
+  "We pre-filled some answers from your earlier inquiry. Please check each answer and correct anything that is wrong.";
 
 /** The lead token from the page URL (`?token=`, or `?qualifier_token=`). */
 export function readLeadToken(search: string): string | null {

@@ -104,4 +104,13 @@ describe("prefill notice copy", () => {
   it("has no em dashes", () => {
     assert.ok(!PREFILL_NOTICE.includes("—"));
   });
+
+  it("uses neutral wording without naming a third party", () => {
+    assert.equal(
+      PREFILL_NOTICE,
+      "We pre-filled some answers from your earlier inquiry. Please check each answer and correct anything that is wrong.",
+    );
+    assert.ok(!/Mold Case Consulting/i.test(PREFILL_NOTICE));
+    assert.match(PREFILL_NOTICE, /earlier inquiry/);
+  });
 });
